@@ -12,7 +12,13 @@
 1. 安装 [Homebrew](https://brew.sh)（如尚未安装）
 2. 下载或 `git clone` 本仓库
 3. 双击 **`一键安装.command`**
-4. Chrome 打开 `chrome://extensions` → 开启「开发者模式」→「加载已解压的扩展程序」→ 选择仓库里的 `extension/`
+   - 会用仓库内 **`.venv`** 安装 Python 依赖（避免 Homebrew Python 的 `externally-managed-environment`）
+   - 自动安装：`ffmpeg` / `yt-dlp` / `gallery-dl` /（可选）`lux`、`playwright`、`cryptography`
+   - 注册并启动本机收集服务 `http://127.0.0.1:8765`
+4. Chrome 打开 `chrome://extensions` → 开启「开发者模式」→「加载已解压的扩展程序」→ 选择仓库里的 `extension/`  
+   （Chrome 限制：扩展必须手动加载，脚本无法代劳）
+
+若你以前用过旧版 `.pydeps` 装法：本机可不重装；新用户请一律走 `.venv` 一键安装。
 
 ## 日常使用
 
@@ -36,13 +42,16 @@
 
 - macOS + Google Chrome
 - Homebrew：`ffmpeg`、`yt-dlp`、`gallery-dl`（可选 `lux`）
-- Python 3 + `playwright`（装在仓库 `.pydeps/`，不污染系统）
+- Python 3（依赖装在仓库 `.venv/`，不污染系统 Python）
+- `playwright`、`cryptography`
 
 ## 开发
 
 ```bash
-python3 -m pip install -r requirements.txt -t .pydeps
-PYTHONPATH=.pydeps python3 -m playwright install chromium
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python -m playwright install chromium
+.venv/bin/python scripts/patch_playwright_cdp.py
 bash 启动收集.command
 ```
 

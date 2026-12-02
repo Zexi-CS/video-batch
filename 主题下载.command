@@ -1,7 +1,7 @@
 #!/bin/bash
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
-cd "$(dirname "$0")" || exit 1
-export PYTHONPATH="$(pwd)/.pydeps:${PYTHONPATH}"
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT" || exit 1
 export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/Library/Caches/ms-playwright}"
 export PYTHONUNBUFFERED=1
 
@@ -16,6 +16,11 @@ if [ -z "$THEME" ]; then
 fi
 
 shift || true
-python3 theme_cli.py "$THEME" "$@"
+if [ -x "$ROOT/.venv/bin/python3" ]; then
+  "$ROOT/.venv/bin/python3" theme_cli.py "$THEME" "$@"
+else
+  export PYTHONPATH="$ROOT/.pydeps:${PYTHONPATH}"
+  python3 theme_cli.py "$THEME" "$@"
+fi
 echo
 read -r -p "按回车关闭窗口"

@@ -13,9 +13,12 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
 export PYTHONUNBUFFERED=1
 export COLLECT_OUTPUT="\$HOME/Desktop/批量下载"
 cd "$ROOT" || exit 1
-export PYTHONPATH="\$(pwd)/.pydeps:\${PYTHONPATH}"
 export PLAYWRIGHT_BROWSERS_PATH="\${PLAYWRIGHT_BROWSERS_PATH:-\$HOME/Library/Caches/ms-playwright}"
 mkdir -p "\$COLLECT_OUTPUT"
+if [ -x "$ROOT/.venv/bin/python3" ]; then
+  exec "$ROOT/.venv/bin/python3" serve.py
+fi
+export PYTHONPATH="\$(pwd)/.pydeps:\${PYTHONPATH}"
 exec python3 serve.py
 EOF
 chmod +x "$WRAPPER"
