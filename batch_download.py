@@ -210,7 +210,11 @@ def snapshot(root):
 
 
 def succeeded(code, output, before, after):
-    if after - before:
+    new_files = after - before
+    if new_files:
+        # 超时留下的分片/未合并文件不算成功（例如 .f30080.mp4 + .m4a.part）
+        if code == 124:
+            return False
         return True
     if code == 0 and any(mark in output for mark in SKIP_MARKS):
         return True
@@ -390,21 +394,31 @@ def run_direct(url, root):
 def run_engine(engine, url, root, archive, browser):
     before = snapshot(root)
     if engine == "yt-dlp":
-        code, output = run_cmd(ytdlp_cmd(root, archive, browser, [url]), 180)
+        # B 站长视频音视频分离再合并，3 分钟经常不够
+        code, output = run_cmd(ytdlp_cmd(root, archive, browser, [url]), 900)
         ok = succeeded(code, output, before, snapshot(root))
-        return ok, "yt-dlp", public_tail(output)
+        detail = public_tail(output)
+        if code == 124:
+            detail = "超时，未下完（可点下载续传）" if not ok else "文件已保存（下载进程超时退出）"
+        return ok, "yt-dlp", detail
     if engine == "gallery-dl":
         cmd = ["gallery-dl", "-d", str(root / "图集"), "--windows-filenames"]
         if browser:
             cmd.extend(["--cookies-from-browser", browser])
         cmd.append(url)
-        code, output = run_cmd(cmd, 180)
+        code, output = run_cmd(cmd, 600)
         ok = succeeded(code, output, before, snapshot(root))
-        return ok, "gallery-dl", public_tail(output)
+        detail = public_tail(output)
+        if code == 124:
+            detail = "超时，未下完（可点下载续传）" if not ok else "文件已保存（下载进程超时退出）"
+        return ok, "gallery-dl", detail
     if engine == "lux":
-        code, output = run_cmd(["lux", "-o", str(root / "lux"), url], 180)
+        code, output = run_cmd(["lux", "-o", str(root / "lux"), url], 600)
         ok = succeeded(code, output, before, snapshot(root))
-        return ok, "lux", public_tail(output)
+        detail = public_tail(output)
+        if code == 124:
+            detail = "超时，未下完（可点下载续传）" if not ok else "文件已保存（下载进程超时退出）"
+        return ok, "lux", detail
     if engine == "xhs-images":
         info, output = load_info(url, browser)
         if not info:

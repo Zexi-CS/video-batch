@@ -15,9 +15,24 @@ if (!globalThis.__workCollectLoaded) {
 
   function networkFeeds() {
     try {
-      return JSON.parse(sessionStorage.getItem("__workCollectFeedV1") || "[]");
+      const raw = JSON.parse(sessionStorage.getItem("__workCollectFeedV1") || "{}");
+      const page = String(location.origin + location.pathname + location.search);
+      if (Array.isArray(raw)) {
+        // 旧格式：整站混在一起，换页时不可信，直接丢弃
+        return [];
+      }
+      if (String(raw.page || "") !== page) return [];
+      return Array.isArray(raw.items) ? raw.items : [];
     } catch (_error) {
       return [];
+    }
+  }
+
+  function clearNetworkFeeds() {
+    try {
+      sessionStorage.removeItem("__workCollectFeedV1");
+    } catch (_error) {
+      /* ignore */
     }
   }
 
@@ -118,9 +133,13 @@ if (!globalThis.__workCollectLoaded) {
     document.querySelectorAll('a[href*="/video/"], a[href*="/bangumi/play/"]').forEach((anchor) => {
       const href = anchor.href || "";
       if (!/\/video\/(BV[\w]+|av\d+)/i.test(href) && !/\/bangumi\/play\/(ep|ss)\d+/i.test(href)) return;
-      const root = anchor.closest(".bili-video-card, .video-list-item, .video-item, li, .bangumi-item") || anchor;
+      // 排除顶栏/侧栏/页脚/推荐位，避免把整站其它 BV 扫进来
+      if (anchor.closest("nav, header, footer, .bili-header, .side-bar, .recommend, #biliMainHeader")) return;
+      const root = anchor.closest(
+        ".bili-video-card, .video-list-item, .video-item, .small-item, .list-box li, .season-item, .cube-list li, li, .bangumi-item",
+      ) || anchor;
       const titleNode = root.querySelector
-        ? root.querySelector(".bili-video-card__info--tit, .title, .info > a, p")
+        ? root.querySelector(".bili-video-card__info--tit, .title, .info > a, p, .tt")
         : null;
       const title = ((titleNode && titleNode.textContent)
         || anchor.getAttribute("title")
@@ -128,10 +147,6 @@ if (!globalThis.__workCollectLoaded) {
         || "").replace(/\s+/g, " ").trim().slice(0, 160);
       const image = root.querySelector && root.querySelector("img");
       pushWork(found, seen, href, title ? [title] : [], image ? image.currentSrc || image.src || "" : "");
-    });
-    const html = document.documentElement.innerHTML;
-    [...html.matchAll(/"bvid"\s*:\s*"(BV[0-9A-Za-z]{10})"/g)].forEach((match) => {
-      pushWork(found, seen, "https://www.bilibili.com/video/" + match[1], [match[1]], "");
     });
   }
 
@@ -237,18 +252,27 @@ if (!globalThis.__workCollectLoaded) {
     const found = [];
     const seen = new Set();
     const host = location.hostname;
-    gatherNetwork(found, seen);
-    if (host.includes("douyin.com")) gatherDouyinCards(found, seen);
-    if (host.includes("tiktok.com")) gatherTikTokCards(found, seen);
-    if (host.includes("kuaishou.com") || host.includes("gifshow.com")) gatherKuaishouCards(found, seen);
-    if (host.includes("youtube.com") || host === "youtu.be") gatherYouTubeCards(found, seen);
-    if (host.includes("bilibili.com")) gatherBilibiliCards(found, seen);
-    if (host.includes("xiaohongshu.com") || host.includes("rednote.com")) gatherXiaohongshuCards(found, seen);
-    if (host === "x.com" || host.includes("twitter.com")) gatherXCards(found, seen);
-    if (host.includes("instagram.com")) gatherInstagramCards(found, seen);
-    if (host.includes("facebook.com") || host === "fb.watch") gatherFacebookCards(found, seen);
-    if (host.includes("weibo.com") || host.includes("weibo.cn")) gatherWeiboCards(found, seen);
-    gatherAnchorFallback(found, seen);
+    // B 站合集/空间 API 会夹带历史与推荐 BV，网络缓存不可信，只用当前 DOM 卡片
+    if (!host.includes("bilibili.com")) gatherNetwork(found, seen);
+    let specialized = false;
+    if (host.includes("douyin.com")) { gatherDouyinCards(found, seen); specialized = true; }
+    if (host.includes("tiktok.com")) { gatherTikTokCards(found, seen); specialized = true; }
+    if (host.includes("kuaishou.com") || host.includes("gifshow.com")) {
+      gatherKuaishouCards(found, seen);
+      specialized = true;
+    }
+    if (host.includes("youtube.com") || host === "youtu.be") { gatherYouTubeCards(found, seen); specialized = true; }
+    if (host.includes("bilibili.com")) { gatherBilibiliCards(found, seen); specialized = true; }
+    if (host.includes("xiaohongshu.com") || host.includes("rednote.com")) {
+      gatherXiaohongshuCards(found, seen);
+      specialized = true;
+    }
+    if (host === "x.com" || host.includes("twitter.com")) { gatherXCards(found, seen); specialized = true; }
+    if (host.includes("instagram.com")) { gatherInstagramCards(found, seen); specialized = true; }
+    if (host.includes("facebook.com") || host === "fb.watch") { gatherFacebookCards(found, seen); specialized = true; }
+    if (host.includes("weibo.com") || host.includes("weibo.cn")) { gatherWeiboCards(found, seen); specialized = true; }
+    // 已有专用扫描器时不再全页 a[href] 兜底，避免侧栏/推荐脏数据
+    if (!specialized) gatherAnchorFallback(found, seen);
     return found.slice(0, 800);
   }
 
@@ -750,8 +774,16 @@ if (!globalThis.__workCollectLoaded) {
       list.querySelectorAll(".job").forEach((node) => {
         const job = byUrl.get(node.dataset.url);
         if (!job) return;
-        const name = { queued: "排队", running: "下载中", ok: "完成", fail: "失败", skip: "跳过" }[job.state] || job.state;
-        node.textContent = job.detail ? `${name}：${job.detail}` : name;
+        let name = { queued: "排队", running: "下载中", ok: "完成", fail: "失败", skip: "跳过" }[job.state] || job.state;
+        let detail = String(job.detail || "");
+        if (job.state === "fail" && /超时/.test(detail)) {
+          name = "失败";
+          detail = "超时未下完，可再点「下载所选」续传";
+        } else if (job.state === "ok" && /超时/.test(detail)) {
+          name = "完成";
+          detail = "文件已保存（进程超时退出，请到桌面「批量下载」核对能否播放）";
+        }
+        node.textContent = detail ? `${name}：${detail}` : name;
       });
     }
 
@@ -759,6 +791,18 @@ if (!globalThis.__workCollectLoaded) {
       const response = await ask("jobs");
       if (response && response.ok) paintJobs(response.data.jobs || []);
     }
+
+    let lastHref = location.href;
+    setInterval(() => {
+      if (location.href === lastHref) return;
+      lastHref = location.href;
+      clearNetworkFeeds();
+      items = [];
+      paintStats();
+      if (!panel.classList.contains("open")) return;
+      setStatus("页面已切换，正在按新页面重新扫描…", "ok");
+      collect();
+    }, 700);
 
     shadow.querySelector(".dock").addEventListener("click", () => {
       panel.classList.add("open");
@@ -773,7 +817,11 @@ if (!globalThis.__workCollectLoaded) {
       panel.classList.remove("open");
       shadow.querySelector(".dock").style.display = "";
     });
-    shadow.querySelector(".collect").addEventListener("click", collect);
+    shadow.querySelector(".collect").addEventListener("click", () => {
+      // 手动收集时以当前页为准，清掉可能残留的旧页网络缓存
+      clearNetworkFeeds();
+      collect();
+    });
     shadow.querySelector(".sync-theme").addEventListener("click", () => {
       const hint = pageThemeHint();
       themeInput.value = hint || themeInput.value;

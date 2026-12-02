@@ -3,17 +3,26 @@
   globalThis.__workCollectHook = true;
   const KEY = "__workCollectFeedV1";
 
+  const pageKey = () => String(location.origin + location.pathname + location.search);
+
   const store = () => {
     try {
-      return JSON.parse(sessionStorage.getItem(KEY) || "[]");
+      const raw = JSON.parse(sessionStorage.getItem(KEY) || "{}");
+      if (Array.isArray(raw)) return { page: "", items: raw };
+      return {
+        page: String(raw.page || ""),
+        items: Array.isArray(raw.items) ? raw.items : [],
+      };
     } catch (_error) {
-      return [];
+      return { page: "", items: [] };
     }
   };
 
   const save = (items) => {
     if (!items.length) return;
-    const merged = store();
+    const current = pageKey();
+    const prev = store();
+    const merged = prev.page === current ? prev.items.slice() : [];
     const seen = new Set(merged.map((item) => item.url));
     items.forEach((item) => {
       if (!item || !item.url || seen.has(item.url)) return;
@@ -21,12 +30,12 @@
       merged.push(item);
     });
     try {
-      sessionStorage.setItem(KEY, JSON.stringify(merged.slice(-600)));
+      sessionStorage.setItem(KEY, JSON.stringify({ page: current, items: merged.slice(-400) }));
     } catch (_error) {
       /* ignore */
     }
     try {
-      document.documentElement.setAttribute("data-work-collect-feed", String(merged.length));
+      document.documentElement.setAttribute("data-work-collect-feed", `${current}#${merged.length}`);
     } catch (_error) {
       /* ignore */
     }
