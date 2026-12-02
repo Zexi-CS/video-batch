@@ -1,0 +1,16 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pydeps/
+.browser-profile/
+*.log
+.idea/
+.vscode/
+链接.txt
+Desktop/
+批量下载/
+agent-tools/
+*.png
+!extension/icon.png

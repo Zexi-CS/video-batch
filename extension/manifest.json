@@ -1,0 +1,113 @@
+{
+  "manifest_version": 3,
+  "name": "作品收集",
+  "version": "1.3.5",
+  "description": "从当前页面收集已加载的作品，交给本机下载队列。不读取、不上传登录会话。",
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:8765/*",
+    "https://www.bilibili.com/*",
+    "https://m.bilibili.com/*",
+    "https://space.bilibili.com/*",
+    "https://search.bilibili.com/*",
+    "https://www.douyin.com/*",
+    "https://www.xiaohongshu.com/*",
+    "https://www.rednote.com/*",
+    "https://rednote.com/*",
+    "https://www.kuaishou.com/*",
+    "https://v.kuaishou.com/*",
+    "https://www.tiktok.com/*",
+    "https://vm.tiktok.com/*",
+    "https://vt.tiktok.com/*",
+    "https://www.youtube.com/*",
+    "https://m.youtube.com/*",
+    "https://youtu.be/*",
+    "https://x.com/*",
+    "https://twitter.com/*",
+    "https://www.instagram.com/*",
+    "https://www.facebook.com/*",
+    "https://m.facebook.com/*",
+    "https://fb.watch/*",
+    "https://weibo.com/*",
+    "https://www.weibo.com/*",
+    "https://m.weibo.cn/*",
+    "https://s.weibo.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "收集当前页面作品",
+    "default_icon": "icon.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.kuaishou.com/*",
+        "https://v.kuaishou.com/*",
+        "https://www.douyin.com/*",
+        "https://www.xiaohongshu.com/*",
+        "https://www.rednote.com/*",
+        "https://rednote.com/*",
+        "https://www.tiktok.com/*",
+        "https://www.bilibili.com/*",
+        "https://search.bilibili.com/*",
+        "https://space.bilibili.com/*",
+        "https://m.bilibili.com/*",
+        "https://www.youtube.com/*",
+        "https://m.youtube.com/*",
+        "https://x.com/*",
+        "https://twitter.com/*",
+        "https://www.instagram.com/*",
+        "https://www.facebook.com/*",
+        "https://m.facebook.com/*",
+        "https://weibo.com/*",
+        "https://www.weibo.com/*",
+        "https://m.weibo.cn/*",
+        "https://s.weibo.com/*"
+      ],
+      "js": [
+        "hook.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://www.bilibili.com/*",
+        "https://m.bilibili.com/*",
+        "https://space.bilibili.com/*",
+        "https://search.bilibili.com/*",
+        "https://www.douyin.com/*",
+        "https://www.xiaohongshu.com/*",
+        "https://www.rednote.com/*",
+        "https://rednote.com/*",
+        "https://www.kuaishou.com/*",
+        "https://v.kuaishou.com/*",
+        "https://www.tiktok.com/*",
+        "https://vm.tiktok.com/*",
+        "https://vt.tiktok.com/*",
+        "https://www.youtube.com/*",
+        "https://m.youtube.com/*",
+        "https://youtu.be/*",
+        "https://x.com/*",
+        "https://twitter.com/*",
+        "https://www.instagram.com/*",
+        "https://www.facebook.com/*",
+        "https://m.facebook.com/*",
+        "https://fb.watch/*",
+        "https://weibo.com/*",
+        "https://www.weibo.com/*",
+        "https://m.weibo.cn/*",
+        "https://s.weibo.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
