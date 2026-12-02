@@ -22,6 +22,7 @@
     if (!items.length) return;
     const current = pageKey();
     const prev = store();
+    // 换页立刻丢弃旧桶，禁止跨页面串数据
     const merged = prev.page === current ? prev.items.slice() : [];
     const seen = new Set(merged.map((item) => item.url));
     items.forEach((item) => {
@@ -40,6 +41,33 @@
       /* ignore */
     }
   };
+
+  let lastPage = pageKey();
+  const dropIfPageChanged = () => {
+    const current = pageKey();
+    if (current === lastPage) return;
+    lastPage = current;
+    try {
+      sessionStorage.removeItem(KEY);
+    } catch (_error) {
+      /* ignore */
+    }
+  };
+  window.addEventListener("popstate", dropIfPageChanged);
+  window.addEventListener("hashchange", dropIfPageChanged);
+  const rawPush = history.pushState;
+  const rawReplace = history.replaceState;
+  history.pushState = function (...args) {
+    const result = rawPush.apply(this, args);
+    dropIfPageChanged();
+    return result;
+  };
+  history.replaceState = function (...args) {
+    const result = rawReplace.apply(this, args);
+    dropIfPageChanged();
+    return result;
+  };
+  setInterval(dropIfPageChanged, 800);
 
   const text = (value) => String(value || "").replace(/\s+/g, " ").trim().slice(0, 160);
   const thumb = (value) => {

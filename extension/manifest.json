@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "作品收集",
-  "version": "1.3.7",
+  "version": "1.3.8",
   "description": "从当前页面收集已加载的作品，交给本机下载队列。不读取、不上传登录会话。",
   "permissions": [
     "activeTab",

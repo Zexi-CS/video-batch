@@ -69,6 +69,7 @@ if (!globalThis.__workCollectLoaded) {
       ...document.querySelectorAll('[data-e2e="search_top-item"], [data-e2e="search-card-video-caption"], a[href*="/video/"], a[href*="/photo/"]'),
     ];
     cards.forEach((node) => {
+      if (node.closest && node.closest("nav, header, footer, [data-e2e='nav'], aside")) return;
       const anchor = node.closest("a[href*='/video/'], a[href*='/photo/']")
         || node.querySelector("a[href*='/video/'], a[href*='/photo/']")
         || (node.matches && node.matches("a[href*='/video/'], a[href*='/photo/']") ? node : null);
@@ -81,18 +82,14 @@ if (!globalThis.__workCollectLoaded) {
   }
 
   function gatherKuaishouCards(found, seen) {
-    const html = document.documentElement.innerHTML;
-    const ids = new Set();
-    [...html.matchAll(/\/short-video\/([0-9A-Za-z_-]{4,})/g)].forEach((match) => ids.add(match[1]));
-    [...html.matchAll(/"photoId"\s*:\s*"([0-9A-Za-z_-]{4,})"/g)].forEach((match) => ids.add(match[1]));
-    [...html.matchAll(/photoId[\\"'\s:=]+([0-9A-Za-z_-]{4,})/g)].forEach((match) => ids.add(match[1]));
+    // 只用当前页可见卡片/链接，不用整页 HTML 扫 photoId（会带进推荐与历史）
     document.querySelectorAll("a[href*='short-video'], a[href*='photoId='], [data-photo-id]").forEach((node) => {
+      if (node.closest && node.closest("nav, header, footer, .sidebar, .recommend")) return;
       const href = node.href || "";
       const dataId = node.getAttribute("data-photo-id") || "";
       const fromHref = (href.match(/\/short-video\/([0-9A-Za-z_-]{4,})/) || href.match(/photoId=([0-9A-Za-z_-]{4,})/) || [])[1];
       const id = dataId || fromHref;
       if (!id) return;
-      ids.add(id);
       const image = node.querySelector && node.querySelector("img");
       const text = (node.innerText || node.getAttribute("title") || "").replace(/\s+/g, " ").trim().slice(0, 160);
       pushWork(
@@ -103,9 +100,6 @@ if (!globalThis.__workCollectLoaded) {
         image ? image.currentSrc || image.src || "" : "",
       );
     });
-    ids.forEach((id) => {
-      pushWork(found, seen, "https://www.kuaishou.com/short-video/" + id, [id], "");
-    });
   }
 
   function gatherYouTubeCards(found, seen) {
@@ -113,6 +107,7 @@ if (!globalThis.__workCollectLoaded) {
       "ytd-video-renderer, ytd-rich-item-renderer, ytd-reel-item-renderer, ytd-grid-video-renderer, a#video-title, a#thumbnail, a[href*='/watch'], a[href*='/shorts/']",
     );
     nodes.forEach((node) => {
+      if (node.closest && node.closest("ytd-guide-renderer, ytd-mini-guide-renderer, #guide, #nav, header, footer")) return;
       const anchor = node.closest("a[href*='/watch'], a[href*='/shorts/']")
         || node.querySelector("a[href*='/watch'], a[href*='/shorts/']")
         || (node.matches && node.matches("a[href*='/watch'], a[href*='/shorts/']") ? node : null);
@@ -151,7 +146,9 @@ if (!globalThis.__workCollectLoaded) {
   }
 
   function gatherXiaohongshuCards(found, seen) {
+    // 只用当前页卡片链接，禁止整页 JSON 抽 note_id（会混入其它页缓存）
     document.querySelectorAll('a[href*="/explore/"], a[href*="/discovery/item/"], a[href*="/search_result/"]').forEach((anchor) => {
+      if (anchor.closest && anchor.closest("nav, header, footer, .side-bar, .recommend")) return;
       const href = anchor.href || "";
       const id = (href.match(/\/(?:explore|discovery\/item)\/([0-9a-f]{16,})/i) || [])[1];
       if (!id) return;
@@ -169,10 +166,6 @@ if (!globalThis.__workCollectLoaded) {
         image ? image.currentSrc || image.src || "" : "",
       );
     });
-    const html = document.documentElement.innerHTML;
-    [...html.matchAll(/"note_id"\s*:\s*"([0-9a-f]{16,})"/gi)].forEach((match) => {
-      pushWork(found, seen, "https://www.xiaohongshu.com/explore/" + match[1], [match[1]], "");
-    });
   }
 
   function gatherXCards(found, seen) {
@@ -188,6 +181,7 @@ if (!globalThis.__workCollectLoaded) {
 
   function gatherInstagramCards(found, seen) {
     document.querySelectorAll('a[href*="/reel/"], a[href*="/p/"], a[href*="/tv/"]').forEach((anchor) => {
+      if (anchor.closest && anchor.closest("nav, header, footer, [role='navigation']")) return;
       const href = anchor.href || "";
       if (!/\/(reel|p|tv)\/[A-Za-z0-9_-]+/.test(href)) return;
       const root = anchor.closest("article, div") || anchor;
@@ -252,9 +246,8 @@ if (!globalThis.__workCollectLoaded) {
     const found = [];
     const seen = new Set();
     const host = location.hostname;
-    // B 站合集/空间 API 会夹带历史与推荐 BV，网络缓存不可信，只用当前 DOM 卡片
-    if (!host.includes("bilibili.com")) gatherNetwork(found, seen);
     let specialized = false;
+    // 全平台统一：先扫当前页 DOM，禁止一上来混入网络接口缓存
     if (host.includes("douyin.com")) { gatherDouyinCards(found, seen); specialized = true; }
     if (host.includes("tiktok.com")) { gatherTikTokCards(found, seen); specialized = true; }
     if (host.includes("kuaishou.com") || host.includes("gifshow.com")) {
@@ -271,8 +264,13 @@ if (!globalThis.__workCollectLoaded) {
     if (host.includes("instagram.com")) { gatherInstagramCards(found, seen); specialized = true; }
     if (host.includes("facebook.com") || host === "fb.watch") { gatherFacebookCards(found, seen); specialized = true; }
     if (host.includes("weibo.com") || host.includes("weibo.cn")) { gatherWeiboCards(found, seen); specialized = true; }
-    // 已有专用扫描器时不再全页 a[href] 兜底，避免侧栏/推荐脏数据
-    if (!specialized) gatherAnchorFallback(found, seen);
+    if (!specialized) {
+      gatherNetwork(found, seen);
+      gatherAnchorFallback(found, seen);
+    } else if (!found.length) {
+      // DOM 一张都没有时，才用「本页」网络缓存兜底（已按 URL 分桶）
+      gatherNetwork(found, seen);
+    }
     return found.slice(0, 800);
   }
 
@@ -608,6 +606,7 @@ if (!globalThis.__workCollectLoaded) {
           </div>
           <div class="toolbar">
             <button class="btn collect" type="button">收集这一屏</button>
+            <button class="btn secondary refresh-get" type="button" title="清空旧结果并按当前页重新获取">刷新获取</button>
             <button class="btn secondary more" type="button">向下加载</button>
             <button class="btn secondary misses" type="button">显示未命中</button>
             <button class="btn secondary all" type="button">全选</button>
@@ -762,6 +761,15 @@ if (!globalThis.__workCollectLoaded) {
       }
     }
 
+    async function hardRefreshCollect() {
+      clearNetworkFeeds();
+      items = [];
+      render([]);
+      paintStats();
+      setStatus("已清空旧数据，正在按当前页重新获取…", "ok");
+      await collect();
+    }
+
     function selectedUrls() {
       return [...list.querySelectorAll("input[type=checkbox]:checked")]
         .map((box) => items[Number(box.dataset.index)])
@@ -796,12 +804,14 @@ if (!globalThis.__workCollectLoaded) {
     setInterval(() => {
       if (location.href === lastHref) return;
       lastHref = location.href;
-      clearNetworkFeeds();
-      items = [];
-      paintStats();
-      if (!panel.classList.contains("open")) return;
+      if (!panel.classList.contains("open")) {
+        clearNetworkFeeds();
+        items = [];
+        paintStats();
+        return;
+      }
       setStatus("页面已切换，正在按新页面重新扫描…", "ok");
-      collect();
+      hardRefreshCollect();
     }, 700);
 
     shadow.querySelector(".dock").addEventListener("click", () => {
@@ -811,21 +821,22 @@ if (!globalThis.__workCollectLoaded) {
         const hint = pageThemeHint();
         if (hint) themeInput.value = hint;
       }
-      collect();
+      hardRefreshCollect();
     });
     shadow.querySelector(".close").addEventListener("click", () => {
       panel.classList.remove("open");
       shadow.querySelector(".dock").style.display = "";
     });
     shadow.querySelector(".collect").addEventListener("click", () => {
-      // 手动收集时以当前页为准，清掉可能残留的旧页网络缓存
-      clearNetworkFeeds();
-      collect();
+      hardRefreshCollect();
+    });
+    shadow.querySelector(".refresh-get").addEventListener("click", () => {
+      hardRefreshCollect();
     });
     shadow.querySelector(".sync-theme").addEventListener("click", () => {
       const hint = pageThemeHint();
       themeInput.value = hint || themeInput.value;
-      collect();
+      hardRefreshCollect();
     });
     themeInput.addEventListener("input", () => {
       clearTimeout(themeTimer);
